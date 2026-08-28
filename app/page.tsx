@@ -113,11 +113,12 @@ export default async function Home() {
                 <Reveal stagger className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-12">
                     {/* Cell 1 — 그림책, real photograph, largest cell */}
                     <div className="group relative flex min-h-[360px] flex-col justify-end overflow-hidden rounded-[28px] md:col-span-7">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <Image
                             src="https://picsum.photos/seed/somsnail-picturebook-readaloud/1000/900"
                             alt="그림책을 함께 읽는 순간"
-                            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                            fill
+                            sizes="(min-width: 768px) 60vw, 100vw"
+                            className="pointer-events-none object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
                         <div
                             className="pointer-events-none absolute inset-0"
@@ -311,10 +312,12 @@ export default async function Home() {
                                 className="group flex flex-col overflow-hidden rounded-[24px] bg-lifted shadow-card transition-transform hover:-translate-y-1"
                             >
                                 {p.thumbnail ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
+                                    <Image
                                         src={p.thumbnail}
                                         alt={p.title}
+                                        width={600}
+                                        height={450}
+                                        sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                                         className="aspect-[4/3] w-full object-cover"
                                     />
                                 ) : (
