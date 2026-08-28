@@ -97,6 +97,8 @@ function LectureEditor() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     if (!existing || hydrated) return;
+    // 수정 모드 1회 하이드레이션 — hydrated 가드로 재실행되지 않음
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setField(existing.field);
     setTitle(existing.title);
     setLevel(existing.level ?? "");
