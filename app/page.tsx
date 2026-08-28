@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Arrow, Portrait, Section } from "./_components/ui";
 import { Reveal } from "./_components/reveal";
@@ -70,11 +71,13 @@ export default async function Home() {
                                     size={320}
                                     lift
                                 >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
+                                    <Image
                                         src="/profile.png"
                                         alt="최미선 강사"
-                                        className="absolute inset-0 h-full w-full object-cover"
+                                        fill
+                                        sizes="320px"
+                                        priority
+                                        className="object-cover"
                                     />
                                     <span
                                         aria-hidden
