@@ -1,5 +1,6 @@
 "use client";
 
+import { sendGAEvent } from "@next/third-parties/google";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -56,6 +57,9 @@ export function Nav() {
                 <Link
                   key={l.href}
                   href={l.href}
+                  onClick={() =>
+                    sendGAEvent("event", "nav_click", { menu: l.label, device: "desktop" })
+                  }
                   className={`text-[16px] font-medium tracking-[-0.02em] transition-colors ${
                     active ? "text-ink" : "text-ink/55 hover:text-ink"
                   }`}
@@ -110,7 +114,10 @@ export function Nav() {
               <Link
                 key={l.href}
                 href={l.href}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  sendGAEvent("event", "nav_click", { menu: l.label, device: "mobile" });
+                  setOpen(false);
+                }}
                 className="flex items-center justify-between border-b border-ink/8 px-3 py-4 text-[18px] font-medium tracking-[-0.02em] last:border-0"
               >
                 {l.label}
@@ -119,7 +126,10 @@ export function Nav() {
             ))}
             <Link
               href="/contact"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                sendGAEvent("event", "nav_click", { menu: "강의 문의", device: "mobile" });
+                setOpen(false);
+              }}
               className="mt-3 flex items-center justify-center gap-2 rounded-[20px] bg-ink px-5 py-3 text-[16px] font-medium text-cream"
             >
               강의 문의 <Arrow className="h-4 w-4" />

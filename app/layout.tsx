@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import { Gothic_A1, Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { Nav } from "./_components/nav";
@@ -58,6 +59,7 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const gaId = process.env.NEXT_PUBLIC_GA_ID;
   return (
     <html lang="ko" className={`${notoSansKr.variable} ${gothicA1.variable} h-full`}>
       <body className="min-h-full">
@@ -67,6 +69,7 @@ export default function RootLayout({
           <Footer />
         </Providers>
       </body>
+      {gaId && <GoogleAnalytics gaId={gaId} />}
     </html>
   );
 }
