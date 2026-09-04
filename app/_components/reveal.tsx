@@ -32,7 +32,10 @@ export function Reveal({
           io.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+      // threshold는 "요소 전체 면적 중 화면에 보이는 비율"이다. 블로그 목록처럼 화면보다 훨씬 긴
+      // 요소는 아무리 스크롤해도 그 비율이 몇 %를 못 넘겨서 0.12 같은 값으론 영영 안 켜진다
+      // (모바일에서 글 목록이 통째로 투명하게 남던 원인). 1px이라도 보이면 켜지도록 0으로 둔다.
+      { threshold: 0, rootMargin: "0px 0px -8% 0px" },
     );
     io.observe(el);
     return () => io.disconnect();

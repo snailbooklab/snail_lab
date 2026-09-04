@@ -29,10 +29,11 @@ export async function getPublishedPosts(limit?: number): Promise<PublicPostCard[
   if (limit) q = q.limit(limit);
 
   const { data, error } = await q;
-  // Degrade gracefully (e.g. before the schema is migrated) instead of failing the page/build.
+  // 오류 시 빈 배열을 돌려주면 "발행된 글이 없습니다" 화면이 ISR 캐시에 60초 동안 남는다.
+  // 대신 throw해서 Next가 마지막으로 성공한 페이지를 계속 내보내게 한다(다음 요청에서 재시도).
   if (error) {
     console.error("[getPublishedPosts]", error.message);
-    return [];
+    throw new Error(`블로그 목록을 불러오지 못했습니다: ${error.message}`);
   }
 
   return (data ?? []).map((p) => ({
@@ -62,9 +63,10 @@ export async function getPostBySlug(slug: string): Promise<PublicPost | null> {
     .select("id, slug, title, category, excerpt, tags, thumbnail, content, view_count, published_at, status")
     .eq("slug", normalizeSlug(slug))
     .maybeSingle();
+  // 위 목록과 같은 이유 — 일시적 오류를 null로 삼키면 notFound()로 404가 60초 캐시된다.
   if (error) {
     console.error("[getPostBySlug]", error.message);
-    return null;
+    throw new Error(`글을 불러오지 못했습니다: ${error.message}`);
   }
   if (!data || data.status !== "PUBLISHED") return null;
 
