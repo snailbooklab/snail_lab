@@ -258,9 +258,14 @@ function WriteEditor() {
     }
 
     // 입력이 멈추고 0.8초 뒤 백업. 전부 비어 있으면 백업을 지워서 빈 글 복구 질문이 안 뜨게 한다.
+    // 마지막 키 입력 직후 바로 발행을 누르면 "발행 성공 → 백업 삭제" 뒤에 이 타이머가 늦게 터져
+    // 백업을 되살릴 수 있다. 타이머가 예약된 시각이 마지막 성공 저장보다 앞이면 쓰지 않는다.
+    const lastSavedAtRef = useRef(0);
     useEffect(() => {
         if (!backupArmed || !editor) return;
+        const scheduledAt = Date.now();
         const t = setTimeout(() => {
+            if (scheduledAt <= lastSavedAtRef.current) return;
             const body = editor.getText().trim();
             if (!title.trim() && !excerpt.trim() && !body && !thumbnail) {
                 clearBackup(bkey);
@@ -315,6 +320,7 @@ function WriteEditor() {
             onSuccess: (data) => {
                 // 상태 뱃지는 실제로 저장된 뒤에만 바꾼다 — 실패했는데 "발행됨"으로 보이면 안 된다.
                 setStatus(next);
+                lastSavedAtRef.current = Date.now();
                 clearBackup(bkey);
                 setDirty(false);
                 setSavedIsError(false);
