@@ -26,6 +26,9 @@ export function useSavePost(editId: string | null) {
   const isEdit = !!editId;
   return useMutation({
     mutationFn: (payload: PostInput) => (isEdit ? updatePost(editId!, payload) : createPost(payload)),
+    // 네트워크 단절처럼 요청이 서버에 닿지도 못한 경우만 1회 재시도한다. 서버가 처리한 뒤
+    // 실패한 오류를 재시도하면 새 글이 두 번 만들어질 수 있어서 그쪽은 손대지 않는다.
+    retry: (count, err) => count < 1 && /fetch failed|failed to fetch|network|load failed/i.test(err.message),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["posts"] });
       if (isEdit) qc.invalidateQueries({ queryKey: ["post", editId] });

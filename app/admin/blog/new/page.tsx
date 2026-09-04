@@ -6,7 +6,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import LinkExt from "@tiptap/extension-link";
 import ImageExt from "@tiptap/extension-image";
 import FileHandler from "@tiptap/extension-file-handler";
-import {Suspense, useEffect, useMemo, useState} from "react";
+import {Suspense, useEffect, useMemo, useRef, useState} from "react";
 import {useRouter, useSearchParams} from "next/navigation";
 import {Arrow, Chip, Eyebrow, Section} from "../../../_components/ui";
 import {Spinner} from "../../../_components/spinner";
@@ -19,6 +19,74 @@ import {categories} from "../../../_data/content";
 const CATS = categories.filter((c) => c !== "전체");
 const TONE = {a: "var(--color-signal-light)", b: "var(--color-signal)"};
 const TODAY = "2026.07.22";
+
+/* ------------------------------------------------------------------ */
+/*  로컬 백업 — 발행/저장이 실패해도 글을 잃지 않도록 브라우저에 자동 보관   */
+/*  서버 액션은 배포 직후(액션 ID 교체)·세션 만료·네트워크 오류로 실패할 수  */
+/*  있는데, 그 어느 경우에도 localStorage는 살아 있으므로 최후의 안전망이다. */
+/*  저장/발행이 성공하면 비운다.                                          */
+/* ------------------------------------------------------------------ */
+type Backup = {
+    title: string;
+    excerpt: string;
+    cat: string;
+    tags: string[];
+    thumbnail: string | null;
+    content: unknown; // Tiptap JSON
+    savedAt: number;
+};
+
+function backupKey(editId: string | null) {
+    return `blog-draft:${editId ?? "new"}`;
+}
+
+function readBackup(key: string): Backup | null {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const b = JSON.parse(raw) as Backup;
+        return b && typeof b.savedAt === "number" ? b : null;
+    } catch {
+        return null; // 시크릿 모드 등에서 접근 자체가 막히면 백업 없음으로 취급
+    }
+}
+
+function writeBackup(key: string, b: Backup) {
+    try {
+        localStorage.setItem(key, JSON.stringify(b));
+    } catch {
+        /* 용량 초과·접근 불가 — 백업은 best-effort */
+    }
+}
+
+function clearBackup(key: string) {
+    try {
+        localStorage.removeItem(key);
+    } catch {
+        /* ignore */
+    }
+}
+
+function fmtBackupTime(ts: number) {
+    return new Date(ts).toLocaleString("ko-KR", {month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"});
+}
+
+/**
+ * 서버 액션 오류를 사용자가 행동할 수 있는 문장으로 바꾼다. 어떤 원인이든 글은 로컬에
+ * 백업돼 있으므로 "새로고침 → 복구"가 공통 복구 경로다.
+ */
+function friendlyError(msg: string): string {
+    if (/server action|deployment/i.test(msg)) {
+        return "사이트가 방금 업데이트되어 저장에 실패했습니다. 작성 중인 글은 이 브라우저에 백업돼 있으니, 새로고침한 뒤 '복구'를 눌러 다시 발행해 주세요.";
+    }
+    if (/row-level security|jwt|not authenticated|session|401|403/i.test(msg)) {
+        return "로그인 세션이 만료되어 저장하지 못했습니다. 글은 이 브라우저에 백업돼 있습니다. 새 탭에서 다시 로그인한 뒤 이 화면을 새로고침해 '복구'를 눌러 주세요.";
+    }
+    if (/fetch failed|failed to fetch|network|load failed/i.test(msg)) {
+        return "네트워크 오류로 저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요. 글은 이 브라우저에 백업돼 있습니다.";
+    }
+    return `저장에 실패했습니다. 글은 이 브라우저에 백업돼 있으니 새로고침 후 '복구'로 이어서 작성할 수 있습니다. (원인: ${msg})`;
+}
 
 // 강의 폼과 동일한 필드 스타일
 const INPUT_CLS =
@@ -53,6 +121,14 @@ function WriteEditor() {
     const [status, setStatus] = useState<"DRAFT" | "PUBLISHED">("DRAFT");
     const [preview, setPreview] = useState(false);
     const [saved, setSaved] = useState<string | null>(null);
+    const [savedIsError, setSavedIsError] = useState(false); // 실패 토스트는 자동으로 안 사라진다
+
+    // 로컬 백업 상태
+    const bkey = backupKey(editId);
+    const [pendingBackup, setPendingBackup] = useState<Backup | null>(null); // 복구 여부를 묻는 중
+    const [backupArmed, setBackupArmed] = useState(false); // 복구 질문이 끝난 뒤에야 자동 백업 시작
+    const [editorTick, setEditorTick] = useState(0); // 본문 변경 감지용
+    const [dirty, setDirty] = useState(false); // 마지막 성공 저장 이후 바뀐 게 있는가
 
     function addTag(raw: string) {
         const t = raw.trim().replace(/^#/, "");
@@ -108,6 +184,7 @@ function WriteEditor() {
             attributes: {class: "rich min-h-[420px]"},
         },
         content: "",
+        onUpdate: () => setEditorTick((t) => t + 1),
     });
 
     // Live table of contents — derive H2 headings from the editor, like the detail page
@@ -146,6 +223,73 @@ function WriteEditor() {
         setHydrated(true);
     }, [existing, editor, hydrated]);
 
+    // --- 로컬 백업: 복구 질문 → 자동 백업 → 이탈 경고 ---
+    // 새 글은 에디터가 뜨는 즉시, 수정 모드는 DB 내용으로 폼을 채운 뒤에 백업을 확인한다.
+    const ready = isEdit ? hydrated : !!editor;
+    const checkedBackupRef = useRef(false);
+    useEffect(() => {
+        if (!ready || checkedBackupRef.current) return;
+        checkedBackupRef.current = true;
+        // localStorage는 클라이언트에서만 읽을 수 있어 마운트 후 1회 확인 — ref 가드로 재실행되지 않음
+        const b = readBackup(bkey);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (b) setPendingBackup(b);
+        else setBackupArmed(true);
+    }, [ready, bkey]);
+
+    function restoreBackup() {
+        const b = pendingBackup;
+        if (!b || !editor) return;
+        setTitle(b.title);
+        setExcerpt(b.excerpt);
+        setCat(b.cat);
+        setTags(b.tags);
+        setThumbnail(b.thumbnail);
+        editor.commands.setContent((b.content as object) ?? {});
+        setPendingBackup(null);
+        setBackupArmed(true);
+        setDirty(true);
+    }
+
+    function discardBackup() {
+        clearBackup(bkey);
+        setPendingBackup(null);
+        setBackupArmed(true);
+    }
+
+    // 입력이 멈추고 0.8초 뒤 백업. 전부 비어 있으면 백업을 지워서 빈 글 복구 질문이 안 뜨게 한다.
+    useEffect(() => {
+        if (!backupArmed || !editor) return;
+        const t = setTimeout(() => {
+            const body = editor.getText().trim();
+            if (!title.trim() && !excerpt.trim() && !body && !thumbnail) {
+                clearBackup(bkey);
+                return;
+            }
+            writeBackup(bkey, {
+                title,
+                excerpt,
+                cat,
+                tags,
+                thumbnail,
+                content: JSON.parse(JSON.stringify(editor.getJSON())),
+                savedAt: Date.now(),
+            });
+            setDirty(true);
+        }, 800);
+        return () => clearTimeout(t);
+    }, [backupArmed, editor, bkey, title, excerpt, cat, tags, thumbnail, editorTick]);
+
+    // 저장 안 된 변경이 있으면 탭 닫기/새로고침 때 브라우저 기본 확인창을 띄운다.
+    useEffect(() => {
+        if (!dirty) return;
+        const onBeforeUnload = (e: BeforeUnloadEvent) => {
+            e.preventDefault();
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [dirty]);
+
     const [lit, setLit] = useState(false); // brief glow on the status pill after a save
     const [navigating, setNavigating] = useState(false); // 발행 후 페이지 이동 대기 (버튼 계속 잠금)
 
@@ -166,9 +310,14 @@ function WriteEditor() {
             // boundary (getJSON()'s attrs otherwise deserialize as functions on the server).
             content: JSON.parse(JSON.stringify(editor?.getJSON() ?? {})),
         };
-        setStatus(next);
+        setSaved(null);
         save.mutate(payload, {
             onSuccess: (data) => {
+                // 상태 뱃지는 실제로 저장된 뒤에만 바꾼다 — 실패했는데 "발행됨"으로 보이면 안 된다.
+                setStatus(next);
+                clearBackup(bkey);
+                setDirty(false);
+                setSavedIsError(false);
                 setSaved(isEdit ? "수정되었습니다." : next === "PUBLISHED" ? "발행되었습니다." : "임시저장되었습니다.");
                 setLit(true);
                 setTimeout(() => setLit(false), 1400); // pill glows briefly to confirm the save
@@ -183,8 +332,9 @@ function WriteEditor() {
                 }
             },
             onError: (err) => {
-                setSaved(`저장 실패: ${err.message}`);
-                setTimeout(() => setSaved(null), 3200);
+                // 실패는 놓치면 안 되므로 닫기 전까지 남긴다.
+                setSavedIsError(true);
+                setSaved(friendlyError(err.message));
             },
         });
     }
@@ -223,6 +373,34 @@ function WriteEditor() {
                     </div>
                 </div>
             </Section>
+
+            {/* ---- 저장되지 않은 글 복구 안내 ------------------------- */}
+            {pendingBackup && (
+                <Section className="mt-6">
+                    <div
+                        className="mx-auto flex max-w-[980px] flex-wrap items-center justify-between gap-3 rounded-[20px] border border-signal/30 bg-signal/10 px-5 py-4 text-[15px] text-ink">
+                        <span>
+                            저장되지 않은 글이 이 브라우저에 남아 있습니다 ({fmtBackupTime(pendingBackup.savedAt)} 백업). 불러올까요?
+                        </span>
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                onClick={restoreBackup}
+                                className="rounded-[20px] bg-ink px-4 py-1.5 text-[14px] font-medium text-cream transition-transform active:scale-95"
+                            >
+                                복구
+                            </button>
+                            <button
+                                type="button"
+                                onClick={discardBackup}
+                                className="rounded-[20px] border border-ink/30 bg-white px-4 py-1.5 text-[14px] font-medium text-ink transition-transform active:scale-95"
+                            >
+                                삭제
+                            </button>
+                        </div>
+                    </div>
+                </Section>
+            )}
 
             {/* ---- Editor / Preview --------------------------------- */}
             {preview ? (
@@ -357,8 +535,22 @@ function WriteEditor() {
             {/* Toast */}
             {saved && (
                 <div
-                    className="fixed bottom-8 left-1/2 z-50 -translate-x-1/2 rounded-pill bg-ink px-6 py-3 text-[15px] font-medium text-cream shadow-card">
-                    {saved}
+                    role={savedIsError ? "alert" : "status"}
+                    className={`fixed bottom-8 left-1/2 z-50 flex w-max max-w-[min(92vw,560px)] -translate-x-1/2 items-start gap-3 rounded-[20px] px-6 py-3 text-[15px] font-medium shadow-card ${
+                        savedIsError ? "bg-signal text-white" : "bg-ink text-cream"
+                    }`}
+                >
+                    <span className="leading-[1.45]">{saved}</span>
+                    {savedIsError && (
+                        <button
+                            type="button"
+                            aria-label="닫기"
+                            onClick={() => setSaved(null)}
+                            className="shrink-0 text-white/80 hover:text-white"
+                        >
+                            ✕
+                        </button>
+                    )}
                 </div>
             )}
         </div>
