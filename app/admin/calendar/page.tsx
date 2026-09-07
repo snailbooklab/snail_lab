@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Arrow, Eyebrow, Section } from "../../_components/ui";
 import { Spinner } from "../../_components/spinner";
 import { CustomSelect } from "./_components/CustomSelect";
+import { PhotoImportDialog } from "./_components/PhotoImportDialog";
 import type { ScheduleItem } from "./_actions/schedules";
 import {
     useCreateSchedule,
@@ -119,6 +120,7 @@ export default function CalendarPage() {
     const update = useUpdateSchedule();
     const del = useDeleteSchedule();
     const importLegacy = useImportLegacyCalendar();
+    const [photoOpen, setPhotoOpen] = useState(false);
 
     function startCreate() {
         setEditing(null);
@@ -208,14 +210,31 @@ export default function CalendarPage() {
                 <p className="max-w-[48ch] text-[17px] leading-[1.5] text-slate">
                     관리자만 볼 수 있는 개인 일정입니다. 날짜를 눌러 일정을 확인·추가·수정하세요.
                 </p>
-                <button
-                    onClick={onImport}
-                    disabled={importLegacy.isPending}
-                    className="shrink-0 text-[13px] font-medium text-dust underline decoration-dust/60 underline-offset-4 transition-colors hover:text-slate disabled:opacity-50"
-                >
-                    {importLegacy.isPending ? "가져오는 중…" : "레거시 데이터 가져오기"}
-                </button>
+                <div className="flex shrink-0 items-center gap-4">
+                    <button
+                        onClick={() => setPhotoOpen(true)}
+                        className="rounded-[20px] bg-ink px-4 py-2 text-[13px] font-medium text-cream transition-transform active:scale-[0.97]"
+                    >
+                        📷 사진으로 일정 가져오기
+                    </button>
+                    <button
+                        onClick={onImport}
+                        disabled={importLegacy.isPending}
+                        className="text-[13px] font-medium text-dust underline decoration-dust/60 underline-offset-4 transition-colors hover:text-slate disabled:opacity-50"
+                    >
+                        {importLegacy.isPending ? "가져오는 중…" : "레거시 데이터 가져오기"}
+                    </button>
+                </div>
             </div>
+
+            <PhotoImportDialog
+                open={photoOpen}
+                onClose={() => setPhotoOpen(false)}
+                onSaved={(firstDate) => {
+                    setPhotoOpen(false);
+                    if (firstDate) goToDate(new Date(`${firstDate}T00:00:00`));
+                }}
+            />
 
             {/* 주간 일정 — 월간 달력과 동일한 격자 스타일 */}
             <div className="mt-10 flex flex-wrap items-end justify-between gap-4">

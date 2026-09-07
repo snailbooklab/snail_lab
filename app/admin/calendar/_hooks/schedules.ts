@@ -7,10 +7,12 @@ import { supabaseBrowser } from "../../../_lib/supabase-browser";
 import {
   createSchedule,
   createRecurringSchedules,
+  createSchedulesBulk,
   deleteSchedule,
   getSchedules,
   importLegacyCalendar,
   updateSchedule,
+  type BulkScheduleRow,
   type RecurringScheduleInput,
   type ScheduleInput,
   type ScheduleItem,
@@ -144,6 +146,15 @@ export function useDeleteSchedule() {
       context?.previous.forEach(([key, data]) => qc.setQueryData(key, data));
     },
     onSettled: invalidate,
+  });
+}
+
+/** 사진에서 읽은 초안처럼 제목이 제각각인 일정 여러 개를 한 번에 등록. 중복(날짜+제목)은 건너뛴다. */
+export function useCreateSchedulesBulk() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: (rows: BulkScheduleRow[]) => createSchedulesBulk(rows),
+    onSuccess: invalidate,
   });
 }
 

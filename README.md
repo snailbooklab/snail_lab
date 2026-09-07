@@ -115,6 +115,7 @@ DB는 Supabase 대시보드의 SQL Editor에서 `supabase/schema.sql`을 실행�
 | `SCHEDULE_WEBHOOK_SECRET` | DB 트리거 → 웹훅 라우트 인증 |
 | `ANTHROPIC_API_KEY` | 알림 분류 · 강의안 생성 |
 | `ANTHROPIC_MODEL` | (선택) 기본값 `claude-haiku-4-5-20251001` |
+| `ANTHROPIC_VISION_MODEL` | (선택) 일정표 사진 분석(`/api/schedules/parse-image`, 관리자 캘린더 "사진으로 일정 가져오기") 모델. 기본값 `claude-sonnet-5` — 정확도를 올리려면 `claude-opus-5` |
 
 `NEXT_PUBLIC_` 이 붙은 값만 브라우저 번들에 들어갑니다. 나머지는 서버에서만 읽히며,
 특히 service-role 키는 어떤 경로로도 클라이언트에 노출되면 안 됩니다.

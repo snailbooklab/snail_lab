@@ -93,6 +93,57 @@ export async function createRecurringSchedules(input: RecurringScheduleInput): P
   return { created: rows.length };
 }
 
+export type BulkScheduleRow = {
+  date: string;
+  title: string;
+  memo?: string;
+  /** ISO datetime. null이면 알림 없음. */
+  remindAt: string | null;
+};
+
+/**
+ * 제목이 제각각인 일정 여러 개를 한 번에 넣는다(사진에서 읽은 초안 등록용).
+ * 같은 (날짜+제목)이 이미 DB에 있으면 건너뛴다 — 같은 사진을 두 번 올려도 중복이 안 생긴다.
+ */
+export async function createSchedulesBulk(
+  rows: BulkScheduleRow[],
+): Promise<{ created: number; skipped: number }> {
+  if (rows.length === 0) return { created: 0, skipped: 0 };
+  const supabase = await supabaseServerAuth();
+
+  const dates = rows.map((r) => r.date).sort();
+  const { data: existingRows, error: readError } = await supabase
+    .from("schedules")
+    .select("date, title")
+    .gte("date", dates[0])
+    .lte("date", dates[dates.length - 1]);
+  if (readError) throw new Error(readError.message);
+  const existing = new Set((existingRows ?? []).map((r) => dedupeKey(r.date, r.title)));
+
+  const seen = new Set<string>();
+  const inserts = [];
+  for (const r of rows) {
+    const key = dedupeKey(r.date, r.title);
+    if (existing.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    inserts.push({
+      date: r.date,
+      title: r.title,
+      memo: r.memo || null,
+      remind_at: r.remindAt,
+      remind_sent: false,
+    });
+  }
+
+  const CHUNK = 200;
+  for (let i = 0; i < inserts.length; i += CHUNK) {
+    const { error } = await supabase.from("schedules").insert(inserts.slice(i, i + CHUNK));
+    if (error) throw new Error(error.message);
+  }
+
+  return { created: inserts.length, skipped: rows.length - inserts.length };
+}
+
 export async function deleteSchedule(id: string) {
   const supabase = await supabaseServerAuth();
   const { error } = await supabase.from("schedules").delete().eq("id", id);
