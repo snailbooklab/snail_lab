@@ -25,7 +25,6 @@ type DraftRow = {
   include: boolean;
   date: string;
   title: string;
-  time: string;
   memo: string;
   confidence: DraftEvent["confidence"] | "manual";
 };
@@ -46,7 +45,6 @@ function rowsFromExtraction(events: DraftEvent[]): DraftRow[] {
     include: !!e.date,
     date: e.date ?? "",
     title: e.title,
-    time: e.time ?? "",
     memo: e.memo ?? "",
     confidence: e.confidence,
   }));
@@ -124,7 +122,7 @@ export function PhotoImportDialog({
   function addRow() {
     setRows((prev) => [
       ...prev,
-      { key: nextKey++, include: true, date: "", title: "", time: "", memo: "", confidence: "manual" },
+      { key: nextKey++, include: true, date: "", title: "", memo: "", confidence: "manual" },
     ]);
   }
 
@@ -138,7 +136,7 @@ export function PhotoImportDialog({
         ready.map((r) => ({
           date: r.date,
           title: r.title.trim(),
-          memo: [r.time.trim(), r.memo.trim()].filter(Boolean).join(" · ") || undefined,
+          memo: r.memo.trim() || undefined,
           remindAt: remindEnabled ? reminderIsoFor(r.date, remindHour, remindMinute) : null,
         })),
       );
@@ -278,20 +276,14 @@ export function PhotoImportDialog({
                           <input
                             value={r.title}
                             onChange={(e) => patchRow(r.key, { title: e.target.value })}
-                            placeholder="제목"
+                            placeholder="제목 (예: 10:00 ○○초 강의)"
                             className="rounded-[12px] border border-ink/25 bg-white px-3 py-2 text-[14px] text-ink outline-none placeholder:text-dust focus:border-ink/60"
-                          />
-                          <input
-                            value={r.time}
-                            onChange={(e) => patchRow(r.key, { time: e.target.value })}
-                            placeholder="시간 (선택)"
-                            className="rounded-[12px] border border-ink/25 bg-white px-3 py-2 text-[13px] text-ink outline-none placeholder:text-dust focus:border-ink/60"
                           />
                           <input
                             value={r.memo}
                             onChange={(e) => patchRow(r.key, { memo: e.target.value })}
                             placeholder="메모 (선택)"
-                            className="rounded-[12px] border border-ink/25 bg-white px-3 py-2 text-[13px] text-ink outline-none placeholder:text-dust focus:border-ink/60"
+                            className="rounded-[12px] border border-ink/25 bg-white px-3 py-2 text-[13px] text-ink outline-none placeholder:text-dust focus:border-ink/60 sm:col-span-2"
                           />
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-2">
