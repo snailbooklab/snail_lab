@@ -35,6 +35,25 @@ export async function getSchedules(range?: { from: string; to: string }): Promis
   return data ?? [];
 }
 
+/** 검색용 — 기간 제한 없이 전부. Supabase는 요청당 1,000행까지만 주므로 range로 나눠 받는다. */
+export async function getAllSchedules(): Promise<ScheduleItem[]> {
+  const supabase = await supabaseServerAuth();
+  const PAGE = 1000;
+  const all: ScheduleItem[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await supabase
+      .from("schedules")
+      .select("id, date, title, memo, remind_at, created_at")
+      .order("date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (error) throw new Error(error.message);
+    all.push(...(data ?? []));
+    if (!data || data.length < PAGE) break;
+  }
+  return all;
+}
+
 export async function createSchedule(input: ScheduleInput) {
   const supabase = await supabaseServerAuth();
   const { data, error } = await supabase

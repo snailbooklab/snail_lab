@@ -5,6 +5,7 @@ import { Arrow, Eyebrow, Section } from "../../_components/ui";
 import { Spinner } from "../../_components/spinner";
 import { CustomSelect } from "./_components/CustomSelect";
 import { PhotoImportDialog } from "./_components/PhotoImportDialog";
+import { ScheduleSearch } from "./_components/ScheduleSearch";
 import type { ScheduleItem } from "./_actions/schedules";
 import {
     useCreateSchedule,
@@ -235,6 +236,8 @@ export default function CalendarPage() {
                     if (firstDate) goToDate(new Date(`${firstDate}T00:00:00`));
                 }}
             />
+
+            <ScheduleSearch onPick={(iso) => goToDate(new Date(`${iso}T00:00:00`))} />
 
             {/* 주간 일정 — 월간 달력과 동일한 격자 스타일 */}
             <div className="mt-10 flex flex-wrap items-end justify-between gap-4">
