@@ -14,11 +14,15 @@ export function toneFor(seed: string) {
   return TONES[h % TONES.length];
 }
 
-/** ISO timestamp → "YYYY.MM.DD" (empty string when null). */
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** ISO timestamp → KST 기준 "YYYY.MM.DD" (SSR UTC와 브라우저 KST 간 하이드레이션 불일치 방지). */
 export function fmtDate(iso: string | null): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return "";
+  const d = new Date(ms + KST_OFFSET_MS);
+  return `${d.getUTCFullYear()}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
 /**

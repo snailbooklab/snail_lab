@@ -4,12 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { Arrow, Chip, Eyebrow, Section } from "../../_components/ui";
 import { Spinner } from "../../_components/spinner";
+import { fmtDate } from "../../_lib/format";
 import type { PublicCourseEvaluation } from "../_queries/evaluations";
-
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /** QR은 외부 서비스 없이 브라우저에서 직접 그린다 — 설문 링크를 제3자 서버로 보내지 않는다. */
 function QrModal({ evaluation, onClose }: { evaluation: PublicCourseEvaluation; onClose: () => void }) {
