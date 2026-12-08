@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Eyebrow, Section } from "../../_components/ui";
+import { fmtDate } from "../../_lib/format";
 import { downloadResource } from "../../_lib/upload";
 import type { PublicResourceItem } from "../_queries/resources";
 
@@ -10,11 +11,6 @@ function fmtSize(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function extOf(name: string): string {

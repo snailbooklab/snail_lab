@@ -63,9 +63,9 @@
 
     -- ------------------------------------------------------------------
     --  RLS 정책
-    --  읽기: 누구나(anon) 가능. 쓰기: 로그인한 사용자(authenticated)만.
+    --  읽기: 누구나(anon) PUBLISHED 행만 조회 가능. 쓰기/초안 조회: 로그인한 관리자(authenticated)만.
     --  → /admin 은 Supabase Auth 로그인으로 보호되고, 서버 액션은 세션 쿠키를
-    --    태우므로 로그인한 관리자만 insert/update/delete 가능합니다.
+    --    태우므로 로그인한 관리자만 DRAFT 조회 및 insert/update/delete 가능합니다.
     -- ------------------------------------------------------------------
     alter table public.posts    enable row level security;
     alter table public.lectures enable row level security;
@@ -73,7 +73,7 @@
     -- posts
     drop policy if exists "posts read"   on public.posts;
     drop policy if exists "posts write"  on public.posts;
-    create policy "posts read"  on public.posts for select using (true);
+    create policy "posts read"  on public.posts for select using (status = 'PUBLISHED');
     create policy "posts write" on public.posts for all
       to authenticated using (true) with check (true);
 
@@ -81,7 +81,7 @@
     alter table public.lectures add column if not exists thumbnail text;
     drop policy if exists "lectures read"  on public.lectures;
     drop policy if exists "lectures write" on public.lectures;
-    create policy "lectures read"  on public.lectures for select using (true);
+    create policy "lectures read"  on public.lectures for select using (status = 'PUBLISHED');
     create policy "lectures write" on public.lectures for all
       to authenticated using (true) with check (true);
 
