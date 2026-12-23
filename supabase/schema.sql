@@ -183,10 +183,16 @@
     -- 크론은 없다. 예전 PWA 웹푸시 크론은 네이티브 전환으로 제거됨.
     alter table public.schedules add column if not exists remind_at timestamptz;
     alter table public.schedules add column if not exists remind_sent boolean not null default false;
+    -- 소프트 삭제: 오프라인-퍼스트 앱(choi-media-calendar-app)이 웹에서 지운 일정을 증분 동기화할 수 있게
+    -- 행을 실제로 DELETE하지 않고 삭제 시각을 기록한다.
+    alter table public.schedules add column if not exists deleted_at timestamptz;
 
     create index if not exists schedules_remind_at_idx
       on public.schedules (remind_at)
-      where remind_at is not null and remind_sent = false;
+      where remind_at is not null and remind_sent = false and deleted_at is null;
+
+    create index if not exists schedules_updated_at_idx
+      on public.schedules (updated_at);
 
     -- ------------------------------------------------------------------
     --  Realtime: 갤럭시 Expo 앱이 schedules 변경을 구독한다(choi-media-calendar-app).

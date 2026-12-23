@@ -28,6 +28,7 @@ export async function getSchedules(range?: { from: string; to: string }): Promis
   let query = supabase
     .from("schedules")
     .select("id, date, title, memo, remind_at, created_at")
+    .is("deleted_at", null)
     .order("date", { ascending: true });
   if (range) query = query.gte("date", range.from).lte("date", range.to);
   const { data, error } = await query;
@@ -44,6 +45,7 @@ export async function getAllSchedules(): Promise<ScheduleItem[]> {
     const { data, error } = await supabase
       .from("schedules")
       .select("id, date, title, memo, remind_at, created_at")
+      .is("deleted_at", null)
       .order("date", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -134,6 +136,7 @@ export async function createSchedulesBulk(
   const { data: existingRows, error: readError } = await supabase
     .from("schedules")
     .select("date, title")
+    .is("deleted_at", null)
     .gte("date", dates[0])
     .lte("date", dates[dates.length - 1]);
   if (readError) throw new Error(readError.message);
@@ -165,7 +168,11 @@ export async function createSchedulesBulk(
 
 export async function deleteSchedule(id: string) {
   const supabase = await supabaseServerAuth();
-  const { error } = await supabase.from("schedules").delete().eq("id", id);
+  // 오프라인 앱 동기화를 위해 행을 물리 삭제하지 않고 deleted_at만 기록(Soft Delete).
+  const { error } = await supabase
+    .from("schedules")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) throw new Error(error.message);
   return { id };
 }
@@ -207,6 +214,7 @@ export async function importLegacyCalendar(): Promise<{ imported: number; skippe
     const { data, error } = await supabase
       .from("schedules")
       .select("date, title")
+      .is("deleted_at", null)
       .gte("date", from)
       .lte("date", to)
       .order("date", { ascending: true })
